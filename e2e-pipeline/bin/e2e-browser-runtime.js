@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
+const HEADLESS_IDLE_TIMEOUT_MS = 600000;
+
 const ALLOWED_COMMANDS = new Set([
   '--version',
   'back',
@@ -1890,8 +1892,19 @@ function performOwnedOpen(options) {
       launch.push('--init-script', diagnostic.wrapper_path);
     }
     launch.push('open');
+    const launchEnvironment = { ...options.childEnvironment };
+    if (options.headed) {
+      delete launchEnvironment.AGENT_BROWSER_IDLE_TIMEOUT_MS;
+    } else {
+      launchEnvironment.AGENT_BROWSER_IDLE_TIMEOUT_MS = String(HEADLESS_IDLE_TIMEOUT_MS);
+      process.stderr.write(
+        'e2e-browser-runtime: headless browser idle timeout is ' +
+          HEADLESS_IDLE_TIMEOUT_MS +
+          ' ms\n'
+      );
+    }
     try {
-      const stdout = runAgentBrowser(options, launch);
+      const stdout = runAgentBrowser({ ...options, childEnvironment: launchEnvironment }, launch);
       if (stdout) process.stdout.write(stdout);
       pre = captureNavigationEvidence(
         Object.assign({}, options, {
@@ -2213,6 +2226,13 @@ function sleepSync(milliseconds) {
 function cleanupClosedNamespaceState(socketHome, namespace, app) {
   const namespaceRoot = path.join(path.resolve(socketHome), 'namespaces', namespace);
   const runRoot = path.join(namespaceRoot, 'run');
+  for (const suffix of ['.lock', '.target']) {
+    try {
+      fs.unlinkSync(path.join(runRoot, app + suffix));
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
   const configPath = path.join(runRoot, app + '.config');
   const deadline = Date.now() + 2000;
   while (Date.now() < deadline) {
