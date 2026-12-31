@@ -13,7 +13,7 @@
       "name": "e2e-pipeline",
       "source": "./e2e-pipeline",
       "description": "Browser & CLI E2E testing pipeline with context-isolating subagents — map UI, generate flows, verify & test, walk through apps, record video, terminal recording for CLI-only flows, static UI computed-style verification",
-      "version": "3.3.5",
+      "version": "3.3.6",
       "keywords": [
         "e2e",
         "browser-testing",
@@ -175,7 +175,7 @@
       "name": "kc-dev-flow-2",
       "source": "./kc-dev-flow-2",
       "description": "Development workflow run by Spacedock, with profile principles, stage skills, advisory roles, an observer and optional extensions.",
-      "version": "0.41.0",
+      "version": "0.42.0",
       "keywords": [
         "development-workflow",
         "profiles",
