@@ -52,7 +52,9 @@ run reuse the same ID and matching receipt.
 
 At headless startup the runtime logs a ten-minute idle timeout and sets
 `AGENT_BROWSER_IDLE_TIMEOUT_MS=600000` for the launch. A `--headed` startup
-omits the idle-timeout setting. The caller's environment is unchanged.
+omits the idle-timeout setting. The runtime records the setting in the ownership
+receipt and preserves it on later commands. The caller's environment is
+unchanged.
 
 Do not use `--auto-connect`, `--cdp`, or `connect`. The runtime rejects those escape
 hatches and rejects executables that are not Chrome for Testing. Close with

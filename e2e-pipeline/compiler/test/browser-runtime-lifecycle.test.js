@@ -1216,8 +1216,15 @@ for (const { name, leftovers, remaining, status } of [
 }
 
 for (const headed of [false, true]) {
-  test('sets the idle timeout only on a fresh headless launch, headed=' + headed, function(t) {
+  test('preserves the launch idle timeout through navigation and close, headed=' + headed, function(t) {
     const fixture = setup(t);
+    fixture.receipt = path.join(
+      fixture.browserHome,
+      'ownership-receipts',
+      fixture.runId,
+      fixture.app + '.json'
+    );
+    fs.mkdirSync(path.dirname(fixture.receipt), { recursive: true });
     fixture.env.AGENT_BROWSER_IDLE_TIMEOUT_MS = '1234';
     const opened = runOpen(
       fixture,
@@ -1226,11 +1233,23 @@ for (const headed of [false, true]) {
       headed ? ['--headed'] : []
     );
     assert.equal(opened.status, 0, opened.stderr);
+    fixture.env.AGENT_BROWSER_IDLE_TIMEOUT_MS = '9876';
+    const snapshot = spawnSync(
+      process.execPath,
+      [RUNTIME, '--run-id', fixture.runId, '--app', fixture.app, 'snapshot'],
+      { encoding: 'utf8', env: fixture.env }
+    );
+    assert.equal(snapshot.status, 0, snapshot.stderr);
+    const closed = runClose(fixture);
+    assert.equal(closed.status, 0, closed.stderr);
     const { events } = JSON.parse(fs.readFileSync(fixture.statePath, 'utf8'));
     const [launch, navigation] = events.filter((event) => event.command === 'open');
+    const expectedTimeout = headed ? undefined : '600000';
     assert.equal(launch.argv.includes('--headed'), headed);
-    assert.equal(launch.idleTimeoutMs, headed ? undefined : '600000');
-    assert.equal(navigation.idleTimeoutMs, '1234');
+    assert.equal(launch.idleTimeoutMs, expectedTimeout);
+    assert.equal(navigation.idleTimeoutMs, expectedTimeout);
+    assert.equal(events.find((event) => event.command === 'snapshot').idleTimeoutMs, expectedTimeout);
+    assert.equal(events.at(-1).idleTimeoutMs, expectedTimeout);
   });
 }
 

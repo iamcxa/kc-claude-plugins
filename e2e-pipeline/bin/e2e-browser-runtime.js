@@ -430,6 +430,21 @@ function readRegularJson(filePath, description) {
   }
 }
 
+function applyBrowserIdleTimeout(environment, timeoutMs) {
+  if (timeoutMs === null) {
+    delete environment.AGENT_BROWSER_IDLE_TIMEOUT_MS;
+  } else if (Number.isSafeInteger(timeoutMs) && timeoutMs > 0) {
+    environment.AGENT_BROWSER_IDLE_TIMEOUT_MS = String(timeoutMs);
+  }
+}
+
+function readBrowserReceiptForCommand(receiptPath, childEnvironment) {
+  const receipt = readRegularJson(receiptPath, 'browser ownership receipt');
+  // Keep the daemon's launch setting on later commands. Older receipts have no setting.
+  applyBrowserIdleTimeout(childEnvironment, receipt?.idle_timeout_ms);
+  return receipt;
+}
+
 function parseSessionInfo(stdout) {
   let payload;
   try {
@@ -1892,19 +1907,17 @@ function performOwnedOpen(options) {
       launch.push('--init-script', diagnostic.wrapper_path);
     }
     launch.push('open');
-    const launchEnvironment = { ...options.childEnvironment };
-    if (options.headed) {
-      delete launchEnvironment.AGENT_BROWSER_IDLE_TIMEOUT_MS;
-    } else {
-      launchEnvironment.AGENT_BROWSER_IDLE_TIMEOUT_MS = String(HEADLESS_IDLE_TIMEOUT_MS);
+    const idleTimeoutMs = options.headed ? null : HEADLESS_IDLE_TIMEOUT_MS;
+    applyBrowserIdleTimeout(options.childEnvironment, idleTimeoutMs);
+    if (idleTimeoutMs !== null) {
       process.stderr.write(
         'e2e-browser-runtime: headless browser idle timeout is ' +
-          HEADLESS_IDLE_TIMEOUT_MS +
+          idleTimeoutMs +
           ' ms\n'
       );
     }
     try {
-      const stdout = runAgentBrowser({ ...options, childEnvironment: launchEnvironment }, launch);
+      const stdout = runAgentBrowser(options, launch);
       if (stdout) process.stdout.write(stdout);
       pre = captureNavigationEvidence(
         Object.assign({}, options, {
@@ -1921,6 +1934,7 @@ function performOwnedOpen(options) {
       {
         app: options.app,
         executablePath: options.executablePath,
+        idleTimeoutMs,
         namespace: options.namespace,
         profile: options.profile,
         receiptPath: options.receiptPath,
@@ -2198,6 +2212,9 @@ function writeBrowserOwnershipReceipt(options, evidence, existingReceipt) {
     verified_at: now,
   });
   if (!existingReceipt) receipt.created_at = now;
+  if (options.idleTimeoutMs !== undefined) {
+    receipt.idle_timeout_ms = options.idleTimeoutMs;
+  }
   writeJsonAtomic(options.receiptPath, receipt, false);
   return receipt;
 }
@@ -3016,7 +3033,7 @@ function main(argv) {
       receiptPath = options.receipt
         ? path.resolve(options.receipt)
         : defaultReceiptPath(browserHome, options.runId, options.app);
-      existingReceipt = readRegularJson(receiptPath, 'browser ownership receipt');
+      existingReceipt = readBrowserReceiptForCommand(receiptPath, childEnvironment);
     } catch (error) {
       process.stderr.write('e2e-browser-runtime: ' + error.message + '\n');
       return 2;
@@ -3026,7 +3043,7 @@ function main(argv) {
       receiptPath = options.receipt
         ? path.resolve(options.receipt)
         : defaultReceiptLocation(browserHome, options.runId, options.app);
-      existingReceipt = readRegularJson(receiptPath, 'browser ownership receipt');
+      existingReceipt = readBrowserReceiptForCommand(receiptPath, childEnvironment);
       if (options.receipt && !existingReceipt) {
         throw new Error('browser ownership receipt is unavailable: ' + receiptPath);
       }
@@ -3045,7 +3062,7 @@ function main(argv) {
   } else if (options.receipt && options.command[0] !== '--version') {
     try {
       receiptPath = path.resolve(options.receipt);
-      existingReceipt = readRegularJson(receiptPath, 'browser ownership receipt');
+      existingReceipt = readBrowserReceiptForCommand(receiptPath, childEnvironment);
       if (!existingReceipt) {
         throw new Error('browser ownership receipt is unavailable: ' + receiptPath);
       }
@@ -3108,6 +3125,16 @@ function main(argv) {
           'browser ownership receipt does not match actual profile identity'
         );
       }
+    } catch (error) {
+      process.stderr.write('e2e-browser-runtime: ' + error.message + '\n');
+      return 2;
+    }
+  } else if (options.command[0] !== '--version') {
+    try {
+      readBrowserReceiptForCommand(
+        defaultReceiptLocation(browserHome, options.runId, options.app),
+        childEnvironment
+      );
     } catch (error) {
       process.stderr.write('e2e-browser-runtime: ' + error.message + '\n');
       return 2;
