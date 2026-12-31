@@ -3,6 +3,13 @@
 All notable changes to the e2e-pipeline plugin are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [3.3.6](https://github.com/iamcxa/kc-claude-plugins/compare/e2e-pipeline-v3.3.5...e2e-pipeline-v3.3.6) (2026-12-31)
+
+
+### Bug Fixes
+
+* **e2e-pipeline:** close owned browser sessions cleanly ([#876](https://github.com/iamcxa/kc-claude-plugins/issues/876)) ([0a547d1](https://github.com/iamcxa/kc-claude-plugins/commit/0a547d13bea9cf3e74ab05e7f453f442713cf3f9))
+
 ## [3.3.5](https://github.com/iamcxa/kc-claude-plugins/compare/e2e-pipeline-v3.3.4...e2e-pipeline-v3.3.5) (2026-08-31)
 
 

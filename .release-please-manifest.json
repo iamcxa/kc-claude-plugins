@@ -1,5 +1,5 @@
 {
-  "e2e-pipeline": "3.3.5",
+  "e2e-pipeline": "3.3.6",
   "kc-plugin-forge": "1.10.0",
   "kc-nightwatch": "0.5.1",
   "kc-hyperfocus": "1.6.4",
@@ -8,6 +8,6 @@
   "kc-pr-flow": "1.12.0",
   "kc-dev-flow": "4.6.0",
   "kc-ship-flow": "0.3.0",
-  "kc-dev-flow-2": "0.41.0",
+  "kc-dev-flow-2": "0.42.0",
   "kc-adr": "0.2.2"
 }
