@@ -211,9 +211,12 @@ This ensures Teams is always a **progressive enhancement** — failure degrades 
 | Command received | Navigate / refresh (browser already open) |
 | Command complete | **Stay open**, go idle |
 | Error during command | **Stay open**, report error, go idle |
-| Teammate idle timeout | **Stay open** (no auto-close) |
+| Teammate idle timeout | **Stay open** until the browser's own idle timeout applies |
 | Shutdown request received | **Close browser**, then approve shutdown |
 | Session ends (process killed) | Browser daemon may survive — use `<browser_command> close` with the same receipt on next session |
+
+The runtime sets a ten-minute browser idle timeout on a headless launch.
+A headed launch omits that setting.
 
 Key: `<browser_command> open "<url>"` on an already-open owned browser
 **navigates within the existing session** (no new window). Teammates can `open`

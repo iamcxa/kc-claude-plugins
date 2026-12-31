@@ -50,9 +50,17 @@ diagnostics and Chrome process/profile binding, requires `reused=false`, and wri
 the receipt. A fresh replay gets a fresh `BROWSER_RUN_ID`; teammates within one
 run reuse the same ID and matching receipt.
 
+At headless startup the runtime logs a ten-minute idle timeout and sets
+`AGENT_BROWSER_IDLE_TIMEOUT_MS=600000` for the launch. A `--headed` startup
+omits the idle-timeout setting. The runtime records the setting in the ownership
+receipt and preserves it on later commands. The caller's environment is
+unchanged.
+
 Do not use `--auto-connect`, `--cdp`, or `connect`. The runtime rejects those escape
 hatches and rejects executables that are not Chrome for Testing. Close with
-`e2e_browser close`, which targets only the owned namespace/session.
+`e2e_browser close`, which targets only the owned namespace/session. The
+runtime removes leftover `.lock` and `.target` files for that session before
+checking whether its run directory can be removed.
 
 ### Optional diagnostic init scripts
 

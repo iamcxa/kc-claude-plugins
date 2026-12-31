@@ -158,7 +158,7 @@ function setup(t, options) {
   };
 }
 
-function runOpen(fixture, url, diagnosticInitScripts, livenessArgs) {
+function runOpen(fixture, url, diagnosticInitScripts, runtimeArgs) {
   const diagnosticArgs = (diagnosticInitScripts || []).flatMap(function(
     scriptPath
   ) {
@@ -179,7 +179,7 @@ function runOpen(fixture, url, diagnosticInitScripts, livenessArgs) {
       '--receipt',
       fixture.receipt,
       ...diagnosticArgs,
-      ...(livenessArgs || []),
+      ...(runtimeArgs || []),
       'open',
       url,
     ],
@@ -1179,6 +1179,79 @@ test('parallel run cleanup leaves the peer run and personal profile untouched', 
     'personal'
   );
 });
+
+for (const { name, leftovers, remaining, status } of [
+  { name: 'legacy layout', leftovers: [], remaining: null, status: 0 },
+  { name: 'lock and target', leftovers: ['storefront.lock', 'storefront.target'], remaining: null, status: 0 },
+  {
+    name: 'another session',
+    leftovers: ['storefront.lock', 'storefront.target', 'peer.config', 'peer.lock', 'peer.target'],
+    remaining: ['peer.config', 'peer.lock', 'peer.target'],
+    status: 0,
+  },
+  { name: 'unknown file', leftovers: ['storefront.lock', 'storefront.target', 'unknown'], remaining: ['unknown'], status: 2 },
+]) {
+  test('close handles ' + name, function(t) {
+    const fixture = setup(t);
+    const opened = runOpen(fixture, 'https://application.example.test/');
+    assert.equal(opened.status, 0, opened.stderr);
+    const { socketDir } = JSON.parse(fs.readFileSync(fixture.statePath, 'utf8'));
+    fs.mkdirSync(socketDir, { recursive: true });
+    for (const file of [fixture.app + '.config', ...leftovers]) {
+      fs.writeFileSync(path.join(socketDir, file), file);
+    }
+    t.after(() => fs.rmSync(path.dirname(socketDir), { recursive: true, force: true }));
+
+    const closed = runClose(fixture);
+    assert.equal(closed.status, status, closed.stderr);
+    if (remaining === null) {
+      assert.equal(fs.existsSync(socketDir), false);
+    } else {
+      assert.deepEqual(fs.readdirSync(socketDir).sort(), remaining);
+      for (const file of remaining) {
+        assert.equal(fs.readFileSync(path.join(socketDir, file), 'utf8'), file);
+      }
+    }
+  });
+}
+
+for (const headed of [false, true]) {
+  test('preserves the launch idle timeout through navigation and close, headed=' + headed, function(t) {
+    const fixture = setup(t);
+    fixture.receipt = path.join(
+      fixture.browserHome,
+      'ownership-receipts',
+      fixture.runId,
+      fixture.app + '.json'
+    );
+    fs.mkdirSync(path.dirname(fixture.receipt), { recursive: true });
+    fixture.env.AGENT_BROWSER_IDLE_TIMEOUT_MS = '1234';
+    const opened = runOpen(
+      fixture,
+      'https://application.example.test/',
+      [],
+      headed ? ['--headed'] : []
+    );
+    assert.equal(opened.status, 0, opened.stderr);
+    fixture.env.AGENT_BROWSER_IDLE_TIMEOUT_MS = '9876';
+    const snapshot = spawnSync(
+      process.execPath,
+      [RUNTIME, '--run-id', fixture.runId, '--app', fixture.app, 'snapshot'],
+      { encoding: 'utf8', env: fixture.env }
+    );
+    assert.equal(snapshot.status, 0, snapshot.stderr);
+    const closed = runClose(fixture);
+    assert.equal(closed.status, 0, closed.stderr);
+    const { events } = JSON.parse(fs.readFileSync(fixture.statePath, 'utf8'));
+    const [launch, navigation] = events.filter((event) => event.command === 'open');
+    const expectedTimeout = headed ? undefined : '600000';
+    assert.equal(launch.argv.includes('--headed'), headed);
+    assert.equal(launch.idleTimeoutMs, expectedTimeout);
+    assert.equal(navigation.idleTimeoutMs, expectedTimeout);
+    assert.equal(events.find((event) => event.command === 'snapshot').idleTimeoutMs, expectedTimeout);
+    assert.equal(events.at(-1).idleTimeoutMs, expectedTimeout);
+  });
+}
 
 test('subsequent actions do not replay browser launch flags', function(t) {
   const fixture = setup(t, { profileMode: 'snapshot' });

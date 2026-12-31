@@ -22,7 +22,12 @@ function writeState(state) {
 
 function appendEvent(state, command, args, argv) {
   state.events = state.events || [];
-  state.events.push({ command, args, argv });
+  state.events.push({
+    command,
+    args,
+    argv,
+    idleTimeoutMs: process.env.AGENT_BROWSER_IDLE_TIMEOUT_MS,
+  });
 }
 
 if (path.basename(process.argv[1]) === 'ps') {
